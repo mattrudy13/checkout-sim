@@ -12,7 +12,7 @@
  *
  * Every shopper's traits (items, shopping time, patience, ...) come from one random stream that
  * nothing else draws from, so two stores built with the same seed get exactly the same shoppers
- * whatever their setup. Compare mode will rely on that.
+ * whatever their setup. Compare mode (createPair, at the bottom) relies on that.
  */
 (function (root) {
   'use strict';
@@ -82,6 +82,7 @@
       t: CONFIG.open,
       day: 1,
       seed: opts.seed || 1,
+      holdDay: !!opts.holdDay,   // wait for startNextDay instead of rolling over alone (compare mode)
       settings: {
         registers: opts.registers || 4,
         express: opts.express !== false,
@@ -362,12 +363,15 @@
     sim.t += dt;
 
     // After closing, once the last shopper leaves, the next day starts.
-    if (sim.t >= CONFIG.close && sim.shoppers.length === 0) {
-      sim.events.push({ type: 'newDay', day: sim.day + 1, last: summary(sim) });
-      sim.day++;
-      sim.t = CONFIG.open;
-      sim.stats = newDayStats();
-    }
+    if (!sim.holdDay && dayDone(sim)) startNextDay(sim);
+  }
+
+  function dayDone(sim) { return sim.t >= CONFIG.close && sim.shoppers.length === 0; }
+  function startNextDay(sim) {
+    sim.events.push({ type: 'newDay', day: sim.day + 1, last: summary(sim) });
+    sim.day++;
+    sim.t = CONFIG.open;
+    sim.stats = newDayStats();
   }
 
   function step(sim, dt) {
@@ -421,11 +425,96 @@
     return Math.max(0, Math.min(p.items, Math.floor((p.done - r.setup) / r.perItem)));
   }
 
+  // ---------- compare mode: two stores, same shoppers, different setups ----------
+
+  // opts: { seed, busyness, a: setup, b: setup }, where a setup is { registers, express, self, lineStyle }.
+  function createPair(opts) {
+    function store(setup) {
+      return create({ seed: opts.seed, busyness: opts.busyness, holdDay: true, registers: setup.registers,
+        express: setup.express, self: setup.self, lineStyle: setup.lineStyle });
+    }
+    return { a: store(opts.a), b: store(opts.b) };
+  }
+
+  // Both stores take exactly the same small steps, and neither starts a new day until both have
+  // emptied out. Otherwise the slower store would open late and stop getting the same shoppers.
+  function stepPair(pair, dt) {
+    while (dt > 0) {
+      var d = Math.min(1, dt);
+      stepOnce(pair.a, d);
+      stepOnce(pair.b, d);
+      if (dayDone(pair.a) && dayDone(pair.b)) { startNextDay(pair.a); startNextDay(pair.b); }
+      dt -= d;
+    }
+  }
+
+  function setPairBusyness(pair, value) {
+    set(pair.a, 'busyness', value);
+    set(pair.b, 'busyness', value);
+  }
+
+  // Gaps smaller than these are called "about even", so the winner doesn't flicker over nothing.
+  var EVEN = { avg: 10, worst: 30, cost: 1, mood: 3, walkouts: 1 };
+  var ENOUGH = 20;           // people called to a register before waits and mood mean much
+  var WALKOUTS_MATTER = 5;   // a gap this big leads the takeaway instead of the worst wait
+
+  // The score table: one row per measure, plus a one-line takeaway.
+  function score(pair) {
+    var a = pair.a, b = pair.b;
+    var early = Math.min(a.stats.waits.length, b.stats.waits.length) < ENOUGH;
+    function mood(sim) { return sim.stats.moodN ? sim.stats.moodSum / sim.stats.moodN : 100; }
+    function row(key, va, vb, higherWins, needsData) {
+      var gap = Math.abs(va - vb), better = (va < vb) !== !!higherWins ? 'a' : 'b';
+      if (needsData && early) better = 'early';
+      else if (gap < EVEN[key]) better = 'even';
+      return { key: key, a: va, b: vb, gap: gap, better: better };
+    }
+    var rows = {
+      avg: row('avg', avgWaitLastHour(a), avgWaitLastHour(b), false, true),
+      worst: row('worst', a.stats.worst, b.stats.worst, false, true),
+      cost: row('cost', costPerHour(a), costPerHour(b)),
+      mood: row('mood', mood(a), mood(b), true, true),
+      walkouts: row('walkouts', a.stats.walkouts, b.stats.walkouts)
+    };
+    return { rows: [rows.avg, rows.worst, rows.cost, rows.mood, rows.walkouts],
+      takeaway: takeaway(pair, rows, early) };
+  }
+
+  function sameSetup(a, b) {
+    return ['registers', 'express', 'self', 'lineStyle'].every(function (k) { return a.settings[k] === b.settings[k]; });
+  }
+
+  function halfMinutes(sec) {
+    var halves = Math.max(1, Math.round(sec / 30)), whole = Math.floor(halves / 2);
+    return (whole || '') + (halves % 2 ? '½' : '') + ' min';
+  }
+
+  function takeaway(pair, rows, early) {
+    if (sameSetup(pair.a, pair.b)) return 'Both stores have the same setup';
+    if (early) return 'Too early to call: lines build toward lunch';
+    var cost = rows.cost, worst = rows.worst, walk = rows.walkouts;
+    var byWalkouts = walk.gap >= WALKOUTS_MATTER;
+    if (cost.better === 'even') {
+      if (byWalkouts) return 'Same staff cost, and ' + walk.gap + ' fewer people walked out of ' + walk.better.toUpperCase();
+      if (worst.better === 'even') return 'Same staff cost and about the same worst wait';
+      return 'Same staff cost, and ' + worst.better.toUpperCase() + "'s worst wait is " + halfMinutes(worst.gap) + ' shorter';
+    }
+    var says = cost.better.toUpperCase() + ' is $' + cost.gap + '/hr cheaper';
+    if (byWalkouts) {
+      return says + (walk.better === cost.better ? ' and ' + walk.gap + ' fewer' : ', but ' + walk.gap + ' more') + ' people walked out';
+    }
+    if (worst.better === 'even') return says + ' with about the same worst wait';
+    return says + (worst.better === cost.better
+      ? ' and its worst wait is ' + halfMinutes(worst.gap) + ' shorter'
+      : ', but its worst wait is ' + halfMinutes(worst.gap) + ' longer');
+  }
+
   var api = {
     CONFIG: CONFIG, create: create, step: step, set: set,
     costPerHour: costPerHour, avgWaitLastHour: avgWaitLastHour, summary: summary,
     lineWait: lineWait, scanned: scanned, staffed: staffed, selfStaffed: selfStaffed,
-    arrivalRate: arrivalRate
+    arrivalRate: arrivalRate,
+    createPair: createPair, stepPair: stepPair, setPairBusyness: setPairBusyness, score: score
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CheckoutSim = api;
