@@ -19,6 +19,21 @@ build step and nothing to install.
 Settings are remembered on the device. On a phone, a slim bar shows the main numbers and
 **Controls** opens the rest in a pull-up sheet.
 
+## Compare mode
+
+**Compare** (in **Controls** on a phone) runs two stores at once, A and B, with exactly the same
+shoppers. Each side sets its own line style, registers, express lane and self-checkout; Shoppers,
+speed and pause are shared. The table below shows who's ahead on each number, and a one-line takeaway
+weighs staff cost against waits or walkouts. Small gaps read "About even", and waits have no winner
+until both stores have called 20 people.
+
+Changing a setup restarts both stores at 8 AM with the same shoppers, so each comparison covers the
+same hours. Neither store starts a new day until both have emptied out. The address ends in
+`#compare`, so it can be bookmarked and the back button leaves it.
+
+One thing to watch: waits only count people who reached a register. A store that loses many shoppers
+can show a shorter wait than it deserves, which is why a big gap in walkouts leads the takeaway.
+
 ## The scoreboard
 
 Average wait over the last store hour, worst wait today, staff cost per hour, mood, walkouts and
@@ -34,10 +49,13 @@ top of `sim.js`.
 
 - `sim.js`: the rules (arrivals, line choice, service, mood, costs) with no drawing. Every
   shopper's traits come from one seeded random stream, so two stores with the same seed get the
-  same shoppers. A future compare mode depends on that.
-- `view.js`: draws the store on a canvas and wires up the controls.
+  same shoppers. Compare mode's pairing and scoring rules are here too.
+- `store-view.js`: draws one store on a canvas.
+- `compare.js`: compare mode's setups, score table and chart.
+- `view.js`: runs the page: the one-store view, header, controls and main loop.
 - `index.html`, `style.css`: the page.
-- `test.js`: checks the rules in Node. Run `node test.js` (add `--hours` for the wait by hour).
+- `test.js`, `compare-test.js`: check the rules in Node. Run `node test.js` (add `--hours` for the
+  wait by hour) and `node compare-test.js`.
 
 ## What the sim shows so far
 

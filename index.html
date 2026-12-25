@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=0.1.0">
+<link rel="stylesheet" href="style.css?v=0.2.0">
 </head>
 <body>
 <div class="app">
@@ -16,11 +16,16 @@
     <div class="brand">
       <span class="logo" aria-hidden="true">5</span>
       <div>
-        <h1>Checkout</h1>
+        <h1><span class="h1-name">Checkout</span><span class="h1-mode"><span class="h1-dot"> · </span>Compare</span></h1>
         <p class="sub" id="sub">Day 1 · Morning</p>
       </div>
     </div>
     <div class="top-right">
+      <div class="seg cmp-busy" role="group" aria-label="Shoppers">
+        <button type="button" data-busy="0.65">Quiet</button>
+        <button type="button" data-busy="1">Normal</button>
+        <button type="button" data-busy="1.4">Packed</button>
+      </div>
       <div class="clock" id="clock">8:00 <span>AM</span></div>
       <div class="seg speed" role="group" aria-label="Speed">
         <button type="button" data-speed="1" class="on">1×</button>
@@ -29,19 +34,24 @@
       </div>
       <button type="button" class="speed-cycle" id="speedCycle" aria-label="Speed, tap to change">1×</button>
       <button type="button" class="pause" id="pause">Pause</button>
+      <button type="button" class="outline cmp-open wide-only">Compare</button>
+      <button type="button" class="outline cmp-exit wide-only">Back to one store</button>
+      <button type="button" class="square cmp-exit phone-only" aria-label="Back to one store">
+        <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 4l10 10M14 4L4 14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
     </div>
   </header>
 
-  <main class="main">
+  <main class="main" id="main">
     <div class="floor" id="floor">
       <canvas id="store" role="img" aria-label="Top-down view of the store: aisles at the top, checkout lanes below, exit at the bottom."></canvas>
       <div class="toast" id="toast" hidden></div>
     </div>
 
-    <aside class="panel" id="panel" aria-label="Scoreboard and store setup">
+    <aside class="panel sheet" id="panel" aria-label="Scoreboard and store setup">
       <div class="sheet-head">
         <span>Store</span>
-        <button type="button" class="close" id="closeSheet" aria-label="Close">
+        <button type="button" class="close" aria-label="Close">
           <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 4l10 10M14 4L4 14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
         </button>
       </div>
@@ -86,6 +96,7 @@
             <button type="button" data-busy="1.4">Packed</button>
           </div>
         </div>
+        <button type="button" class="outline cmp-open phone-only">Compare two setups</button>
         <details class="about">
           <summary>About the numbers</summary>
           <p>All made up but kept roughly realistic. A cashier scans an item every 2.5 seconds plus
@@ -99,20 +110,134 @@
     </aside>
   </main>
 
-  <footer class="bar" aria-label="Quick stats">
+  <!-- Compare mode: two stores, same shoppers, different setups. Shown at #compare. -->
+  <main class="compare" id="compare" hidden>
+    <div class="cmp-stores">
+      <section class="cmp-side" data-side="a" aria-label="Store A">
+        <div class="cmp-line phone-only">
+          <span class="badge" aria-hidden="true">A</span>
+          <span class="cmp-says" data-says></span>
+          <button type="button" class="edit" data-sheet="setupA" aria-controls="setupA" aria-expanded="false" aria-label="Edit store A">Edit</button>
+        </div>
+        <div class="cmp-setup sheet" id="setupA">
+          <div class="sheet-head">
+            <span>Store A</span>
+            <button type="button" class="close" aria-label="Close"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 4l10 10M14 4L4 14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+          </div>
+          <span class="badge wide-only" aria-hidden="true">A</span>
+          <div class="seg" role="group" aria-label="Line style in store A">
+            <button type="button" data-set="lineStyle" data-value="own">Own lines</button>
+            <button type="button" data-set="lineStyle" data-value="shared">Shared line</button>
+          </div>
+          <div class="cmp-regs">
+            <span>Registers</span>
+            <span class="stepper">
+              <button type="button" data-step="-1" aria-label="One fewer register in store A">−</button>
+              <b data-regs>4</b>
+              <button type="button" data-step="1" aria-label="One more register in store A">+</button>
+            </span>
+          </div>
+          <button type="button" class="pill" data-toggle="express">Express</button>
+          <button type="button" class="pill" data-toggle="self">Self<span class="long">-checkout</span></button>
+          <p class="sheet-note">Any change here restarts both stores at 8 AM, so the comparison stays fair.</p>
+        </div>
+        <div class="floor cmp-floor">
+          <canvas role="img" aria-label="Store A from above"></canvas>
+        </div>
+      </section>
+      <section class="cmp-side" data-side="b" aria-label="Store B">
+        <div class="cmp-line phone-only">
+          <span class="badge" aria-hidden="true">B</span>
+          <span class="cmp-says" data-says></span>
+          <button type="button" class="edit" data-sheet="setupB" aria-controls="setupB" aria-expanded="false" aria-label="Edit store B">Edit</button>
+        </div>
+        <div class="cmp-setup sheet" id="setupB">
+          <div class="sheet-head">
+            <span>Store B</span>
+            <button type="button" class="close" aria-label="Close"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 4l10 10M14 4L4 14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+          </div>
+          <span class="badge wide-only" aria-hidden="true">B</span>
+          <div class="seg" role="group" aria-label="Line style in store B">
+            <button type="button" data-set="lineStyle" data-value="own">Own lines</button>
+            <button type="button" data-set="lineStyle" data-value="shared">Shared line</button>
+          </div>
+          <div class="cmp-regs">
+            <span>Registers</span>
+            <span class="stepper">
+              <button type="button" data-step="-1" aria-label="One fewer register in store B">−</button>
+              <b data-regs>4</b>
+              <button type="button" data-step="1" aria-label="One more register in store B">+</button>
+            </span>
+          </div>
+          <button type="button" class="pill" data-toggle="express">Express</button>
+          <button type="button" class="pill" data-toggle="self">Self<span class="long">-checkout</span></button>
+          <p class="sheet-note">Any change here restarts both stores at 8 AM, so the comparison stays fair.</p>
+        </div>
+        <div class="floor cmp-floor">
+          <canvas role="img" aria-label="Store B from above"></canvas>
+        </div>
+      </section>
+      <div class="toast" id="cmpToast" role="status" hidden></div>
+    </div>
+
+    <section class="cmp-score sheet" id="cmpScore" aria-label="Score">
+      <div class="sheet-head">
+        <span>Score</span>
+        <button type="button" class="close" aria-label="Close"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 4l10 10M14 4L4 14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+      </div>
+      <div class="cmp-card">
+        <table class="cmp-table">
+          <thead><tr><th scope="col"><span class="sr">Measure</span></th><th scope="col" class="is-a">A</th><th scope="col" class="is-b">B</th><th scope="col">Better</th></tr></thead>
+          <tbody id="cmpRows"></tbody>
+        </table>
+        <div class="cmp-side-notes">
+          <div class="chart-head">Avg wait by hour · <span class="is-a">A solid</span> · <span class="is-b">B dashed</span></div>
+          <svg id="cmpChart" viewBox="0 0 340 92" preserveAspectRatio="none" role="img" aria-label="Average wait by hour today for both stores">
+            <line x1="0" y1="91" x2="340" y2="91"></line>
+            <polyline class="line-a" points=""></polyline>
+            <polyline class="line-b" points=""></polyline>
+          </svg>
+          <div class="chart-axis" aria-hidden="true"><span>8 AM</span><span>3 PM</span><span>9 PM</span></div>
+          <p class="takeaway" id="takeaway"></p>
+        </div>
+      </div>
+      <div class="cmp-shoppers phone-only">
+        <div class="label" id="cmpBusyLabel">Shoppers, both stores</div>
+        <div class="seg wide" role="group" aria-labelledby="cmpBusyLabel">
+          <button type="button" data-busy="0.65">Quiet</button>
+          <button type="button" data-busy="1">Normal</button>
+          <button type="button" data-busy="1.4">Packed</button>
+        </div>
+      </div>
+    </section>
+
+    <footer class="bar" aria-label="Quick score">
+      <dl id="cmpBar">
+        <div><dt>Avg wait</dt><dd data-key="avg"></dd></div>
+        <div><dt>Worst</dt><dd data-key="worst"></dd></div>
+        <div><dt>Staff</dt><dd data-key="cost"></dd></div>
+      </dl>
+      <button type="button" class="icon pause-icon" aria-label="Pause"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="2" width="3.5" height="12" rx="1" fill="currentColor"/><rect x="9.5" y="2" width="3.5" height="12" rx="1" fill="currentColor"/></svg></button>
+      <button type="button" class="controls" data-sheet="cmpScore" aria-controls="cmpScore" aria-expanded="false">More</button>
+    </footer>
+  </main>
+
+  <footer class="bar" id="oneBar" aria-label="Quick stats">
     <dl>
       <div><dt>Avg wait</dt><dd id="bAvg" class="hot">0:00</dd></div>
       <div><dt>Mood</dt><dd id="bMood">100%</dd></div>
       <div><dt>Staff</dt><dd id="bCost">$0/h</dd></div>
     </dl>
-    <button type="button" class="icon" id="pauseBar" aria-label="Pause">
+    <button type="button" class="icon pause-icon" aria-label="Pause">
       <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="2" width="3.5" height="12" rx="1" fill="currentColor"/><rect x="9.5" y="2" width="3.5" height="12" rx="1" fill="currentColor"/></svg>
     </button>
-    <button type="button" class="controls" id="openSheet" aria-controls="panel" aria-expanded="false">Controls</button>
+    <button type="button" class="controls" data-sheet="panel" aria-controls="panel" aria-expanded="false">Controls</button>
   </footer>
   <div class="scrim" id="scrim" hidden></div>
 </div>
-<script src="sim.js?v=0.1.0"></script>
-<script src="view.js?v=0.1.0"></script>
+<script src="sim.js?v=0.2.0"></script>
+<script src="store-view.js?v=0.2.0"></script>
+<script src="compare.js?v=0.2.0"></script>
+<script src="view.js?v=0.2.0"></script>
 </body>
 </html>
